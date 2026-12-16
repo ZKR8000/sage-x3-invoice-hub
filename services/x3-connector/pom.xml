@@ -114,8 +114,8 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.tngtech.archunit</groupId>
-      <artifactId>archunit-junit5</artifactId>
+      <groupId>io.github.zkr8000.invoicehub</groupId>
+      <artifactId>test-support</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

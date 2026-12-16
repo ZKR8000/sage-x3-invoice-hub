@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static io.github.zkr8000.invoicehub.matching.MatchingFixtures.invoice;
 import static io.github.zkr8000.invoicehub.matching.MatchingFixtures.purchaseOrderJson;
+import static io.github.zkr8000.invoicehub.testsupport.KafkaTopicReader.read;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -17,15 +18,9 @@ import io.github.zkr8000.invoicehub.contracts.InvoiceMatchedV1;
 import io.github.zkr8000.invoicehub.contracts.InvoiceReceivedV1;
 import io.github.zkr8000.invoicehub.contracts.Topics;
 import io.github.zkr8000.invoicehub.messaging.EventSerializer;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,14 +81,14 @@ class InvoiceMatchingIT {
     send(good);
     send(tooExpensive);
 
-    List<String> matched = poll(Topics.INVOICE_MATCHED, 1);
+    List<String> matched = read(kafka.getBootstrapServers(), Topics.INVOICE_MATCHED, 1);
     assertThat(matched).hasSize(1);
     EventEnvelope<InvoiceMatchedV1> event =
         serializer.read(matched.getFirst(), InvoiceMatchedV1.class);
     assertThat(event.invoiceId()).isEqualTo(good.invoiceId());
     assertThat(event.payload().supplierCode()).isEqualTo("F0001");
 
-    List<String> disputed = poll(Topics.INVOICE_DISPUTED, 1);
+    List<String> disputed = read(kafka.getBootstrapServers(), Topics.INVOICE_DISPUTED, 1);
     EventEnvelope<InvoiceDisputedV1> dispute =
         serializer.read(disputed.getFirst(), InvoiceDisputedV1.class);
     assertThat(dispute.invoiceId()).isEqualTo(tooExpensive.invoiceId());
@@ -114,32 +109,5 @@ class InvoiceMatchingIT {
     kafkaTemplate
         .send(Topics.INVOICE_RECEIVED, event.invoiceId().toString(), serializer.write(event))
         .get();
-  }
-
-  /** Reads the topic for a few seconds and fails if it holds fewer or more than expected. */
-  private static List<String> poll(String topic, int expected) {
-    Map<String, Object> config =
-        Map.of(
-            ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-            kafka.getBootstrapServers(),
-            ConsumerConfig.GROUP_ID_CONFIG,
-            "it-" + topic,
-            ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-            "earliest");
-    var values = new ArrayList<String>();
-    try (var consumer =
-        new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
-      consumer.subscribe(List.of(topic));
-      long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-      long settleUntil = Long.MAX_VALUE;
-      while (System.nanoTime() < Math.min(deadline, settleUntil)) {
-        consumer.poll(Duration.ofMillis(500)).forEach(r -> values.add(r.value()));
-        if (values.size() >= expected && settleUntil == Long.MAX_VALUE) {
-          settleUntil = System.nanoTime() + Duration.ofSeconds(3).toNanos();
-        }
-      }
-    }
-    assertThat(values).as("messages on " + topic).hasSize(expected);
-    return values;
   }
 }

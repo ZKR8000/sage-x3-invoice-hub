@@ -23,6 +23,7 @@
     <module>libs/event-contracts</module>
     <module>libs/messaging</module>
     <module>libs/service-web</module>
+    <module>libs/test-support</module>
     <module>services/invoice-intake</module>
     <module>services/invoice-matching</module>
     <module>services/x3-connector</module>
@@ -55,6 +56,11 @@
       <dependency>
         <groupId>io.github.zkr8000.invoicehub</groupId>
         <artifactId>shared-kernel</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.zkr8000.invoicehub</groupId>
+        <artifactId>test-support</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

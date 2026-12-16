@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static io.github.zkr8000.invoicehub.testsupport.KafkaTopicReader.read;
 import static io.github.zkr8000.invoicehub.x3connector.X3ConnectorFixtures.matched;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,15 +18,9 @@ import io.github.zkr8000.invoicehub.contracts.InvoiceMatchedV1;
 import io.github.zkr8000.invoicehub.contracts.InvoicePostedV1;
 import io.github.zkr8000.invoicehub.contracts.Topics;
 import io.github.zkr8000.invoicehub.messaging.EventSerializer;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,7 +81,7 @@ class X3ConnectorIT {
     send(event);
     send(event);
 
-    List<String> posted = poll(Topics.INVOICE_POSTED, 1);
+    List<String> posted = read(kafka.getBootstrapServers(), Topics.INVOICE_POSTED, 1);
     EventEnvelope<InvoicePostedV1> announced =
         serializer.read(posted.getFirst(), InvoicePostedV1.class);
     assertThat(announced.invoiceId()).isEqualTo(event.invoiceId());
@@ -98,31 +93,5 @@ class X3ConnectorIT {
     kafkaTemplate
         .send(Topics.INVOICE_MATCHED, event.invoiceId().toString(), serializer.write(event))
         .get();
-  }
-
-  private static List<String> poll(String topic, int expected) {
-    Map<String, Object> config =
-        Map.of(
-            ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-            kafka.getBootstrapServers(),
-            ConsumerConfig.GROUP_ID_CONFIG,
-            "it-" + topic,
-            ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-            "earliest");
-    var values = new ArrayList<String>();
-    try (var consumer =
-        new KafkaConsumer<>(config, new StringDeserializer(), new StringDeserializer())) {
-      consumer.subscribe(List.of(topic));
-      long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-      long settleUntil = Long.MAX_VALUE;
-      while (System.nanoTime() < Math.min(deadline, settleUntil)) {
-        consumer.poll(Duration.ofMillis(500)).forEach(r -> values.add(r.value()));
-        if (values.size() >= expected && settleUntil == Long.MAX_VALUE) {
-          settleUntil = System.nanoTime() + Duration.ofSeconds(3).toNanos();
-        }
-      }
-    }
-    assertThat(values).as("messages on " + topic).hasSize(expected);
-    return values;
   }
 }
