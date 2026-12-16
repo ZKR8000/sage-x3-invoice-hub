@@ -5,8 +5,13 @@ import io.github.zkr8000.invoicehub.matching.application.PurchaseOrdersUnavailab
 import io.github.zkr8000.invoicehub.matching.application.port.out.PurchaseOrderProvider;
 import io.github.zkr8000.invoicehub.matching.domain.OrderLine;
 import io.github.zkr8000.invoicehub.matching.domain.PurchaseOrder;
+import java.time.Duration;
 import java.util.Optional;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -23,6 +28,16 @@ public class X3ConnectorPurchaseOrderClient implements PurchaseOrderProvider {
 
   public X3ConnectorPurchaseOrderClient(RestClient restClient) {
     this.restClient = restClient;
+  }
+
+  /**
+   * HTTP/1.1 client with the given connect and read timeout and no automatic retries of its own: a
+   * failed read makes the Kafka listener roll back, and the record is delivered again later.
+   */
+  public static ClientHttpRequestFactory requestFactory(Duration timeout) {
+    return ClientHttpRequestFactoryBuilder.httpComponents()
+        .withHttpClientCustomizer(HttpClientBuilder::disableAutomaticRetries)
+        .build(HttpClientSettings.defaults().withTimeouts(timeout, timeout));
   }
 
   @Override

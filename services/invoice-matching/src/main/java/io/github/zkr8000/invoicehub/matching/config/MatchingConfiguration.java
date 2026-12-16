@@ -12,8 +12,6 @@ import io.github.zkr8000.invoicehub.matching.domain.ThreeWayMatcher;
 import io.github.zkr8000.invoicehub.messaging.OutboxWriter;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
@@ -62,13 +60,11 @@ class MatchingConfiguration {
       OAuth2AuthorizedClientManager authorizedClientManager) {
     var oauth2 = new OAuth2ClientHttpRequestInterceptor(authorizedClientManager);
     oauth2.setClientRegistrationIdResolver(request -> X3_CONNECTOR_CLIENT);
-    var settings =
-        HttpClientSettings.defaults()
-            .withTimeouts(properties.x3ConnectorTimeout(), properties.x3ConnectorTimeout());
     RestClient restClient =
         builder
             .baseUrl(properties.x3ConnectorUrl().toString())
-            .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
+            .requestFactory(
+                X3ConnectorPurchaseOrderClient.requestFactory(properties.x3ConnectorTimeout()))
             .requestInterceptor(oauth2)
             .build();
     return new X3ConnectorPurchaseOrderClient(restClient);

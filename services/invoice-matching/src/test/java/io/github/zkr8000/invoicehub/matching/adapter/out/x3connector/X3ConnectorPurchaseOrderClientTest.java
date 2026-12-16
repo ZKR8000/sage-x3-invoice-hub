@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.zkr8000.invoicehub.matching.application.PurchaseOrdersUnavailableException;
 import io.github.zkr8000.invoicehub.matching.domain.PurchaseOrder;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.web.client.RestClient;
@@ -28,7 +29,10 @@ class X3ConnectorPurchaseOrderClientTest {
 
   private X3ConnectorPurchaseOrderClient client() {
     return new X3ConnectorPurchaseOrderClient(
-        RestClient.builder().baseUrl(x3Connector.baseUrl()).build());
+        RestClient.builder()
+            .baseUrl(x3Connector.baseUrl())
+            .requestFactory(X3ConnectorPurchaseOrderClient.requestFactory(Duration.ofSeconds(2)))
+            .build());
   }
 
   @Test
