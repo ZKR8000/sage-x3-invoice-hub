@@ -2,21 +2,17 @@ package io.github.zkr8000.invoicehub.messaging;
 
 import io.github.zkr8000.invoicehub.contracts.Topics;
 import java.time.Clock;
-import java.time.Duration;
-import java.util.ArrayList;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.config.TopicConfig;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
@@ -37,6 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfiguration(after = {KafkaAutoConfiguration.class, JacksonAutoConfiguration.class})
 @AutoConfigurationPackage
 @EnableScheduling
+@EnableConfigurationProperties(MessagingProperties.class)
 public class MessagingAutoConfiguration {
 
   @Bean
@@ -65,9 +62,13 @@ public class MessagingAutoConfiguration {
       OutboxRepository repository,
       KafkaTemplate<String, String> kafkaTemplate,
       Clock clock,
-      @Value("${invoicehub.messaging.outbox.batch-size:100}") int batchSize,
-      @Value("${invoicehub.messaging.outbox.send-timeout:PT10S}") Duration sendTimeout) {
-    return new OutboxRelay(repository, kafkaTemplate, clock, batchSize, sendTimeout);
+      MessagingProperties properties) {
+    return new OutboxRelay(
+        repository,
+        kafkaTemplate,
+        clock,
+        properties.outbox().batchSize(),
+        properties.outbox().sendTimeout());
   }
 
   /**
@@ -78,23 +79,12 @@ public class MessagingAutoConfiguration {
    */
   @Bean
   @ConditionalOnBean(KafkaTemplate.class)
-  KafkaAdmin.NewTopics invoiceHubTopics(
-      @Value("${invoicehub.messaging.topics.partitions:3}") int partitions,
-      @Value("${invoicehub.messaging.topics.replicas:1}") short replicas,
-      @Value("${invoicehub.messaging.topics.dead-letter-retention:P14D}")
-          Duration deadLetterRetention) {
-    var topics = new ArrayList<NewTopic>();
-    for (String topic : Topics.ALL) {
-      topics.add(TopicBuilder.name(topic).partitions(partitions).replicas(replicas).build());
-      topics.add(
-          TopicBuilder.name(Topics.deadLetter(topic))
-              .partitions(partitions)
-              .replicas(replicas)
-              .config(
-                  TopicConfig.RETENTION_MS_CONFIG, String.valueOf(deadLetterRetention.toMillis()))
-              .build());
-    }
-    return new KafkaAdmin.NewTopics(topics.toArray(NewTopic[]::new));
+  KafkaAdmin.NewTopics invoiceHubTopics(MessagingProperties properties) {
+    var settings = properties.topics();
+    return new KafkaAdmin.NewTopics(
+        TopicDeclarations.all(
+                settings.partitions(), settings.replicas(), settings.deadLetterRetention())
+            .toArray(NewTopic[]::new));
   }
 
   @Bean
