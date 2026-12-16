@@ -12,6 +12,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record MessagingProperties(@DefaultValue Outbox outbox, @DefaultValue TopicSettings topics) {
 
   /**
+   * How the outbox is published.
+   *
    * @param relayEnabled whether this instance publishes the outbox
    * @param relayInterval pause between two relay runs
    * @param batchSize messages published per run
@@ -24,6 +26,8 @@ public record MessagingProperties(@DefaultValue Outbox outbox, @DefaultValue Top
       @DefaultValue("PT10S") Duration sendTimeout) {}
 
   /**
+   * How the topics are created.
+   *
    * @param partitions partitions of every topic and dead-letter topic
    * @param replicas replication factor
    * @param deadLetterRetention how long a parked record is kept

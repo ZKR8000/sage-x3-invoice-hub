@@ -21,6 +21,7 @@ import io.github.zkr8000.invoicehub.intake.domain.InvoiceId;
 import io.github.zkr8000.invoicehub.intake.domain.InvoiceStatus;
 import io.github.zkr8000.invoicehub.intake.domain.ValidationError;
 import io.github.zkr8000.invoicehub.web.ServiceWebAutoConfiguration;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @Import(ServiceWebAutoConfiguration.class)
 class InvoiceControllerTest {
 
-  private static final byte[] XML = "<Invoice/>".getBytes();
+  private static final byte[] XML = "<Invoice/>".getBytes(StandardCharsets.UTF_8);
 
   @Autowired private MockMvc mvc;
 

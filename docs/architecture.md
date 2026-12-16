@@ -140,7 +140,7 @@ service/
 
 ArchUnit tests fail the build if a domain class imports Spring, JPA, Kafka or Jackson, or if the application layer knows an adapter.
 
-Shared code lives in four small libraries: `shared-kernel` (Money, Percentage, SIREN), `event-contracts` (events and the HTTP contract), `messaging` (outbox, idempotency, error handler) and `service-web` (security, correlation id).
+Shared code lives in small libraries: `shared-kernel` (Money, Percentage, SIREN), `event-contracts` (events and the HTTP contract), `messaging` (outbox, idempotency, error handler, topic declarations), `service-web` (security, correlation id) and, for tests only, `test-support` (the ArchUnit rules and a Kafka topic reader).
 
 ## Testing
 
@@ -153,5 +153,6 @@ Shared code lives in four small libraries: `shared-kernel` (Money, Percentage, S
 | Contract | shared JSON examples | matching ↔ x3-connector, x3-connector ↔ simulator |
 | Architecture | ArchUnit | hexagonal rules |
 | End to end | Docker Compose in CI | `demo/run-demo.sh`: one invoice posted, one disputed, accepted, posted |
+| Static analysis | Error Prone, javac lint, CodeQL | bug patterns and warnings fail the build; security queries on GitHub |
 
 Decisions and their reasons: [docs/adr](adr).

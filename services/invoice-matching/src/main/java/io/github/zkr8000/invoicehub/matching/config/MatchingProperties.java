@@ -9,6 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
+ * Settings of the matching, under {@code invoicehub.matching}.
+ *
  * @param priceTolerancePercent largest accepted price increase over the order price, in percent
  * @param x3ConnectorUrl base URL of x3-connector
  * @param x3ConnectorTimeout connect and read timeout of calls to x3-connector

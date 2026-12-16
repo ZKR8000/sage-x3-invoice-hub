@@ -10,6 +10,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
+ * Settings of the notifications, under {@code invoicehub.notification}.
+ *
  * @param from sender address
  * @param accountsPayable shared mailbox of accounts payable
  * @param buyers buyer code (as in Sage X3) to e-mail address

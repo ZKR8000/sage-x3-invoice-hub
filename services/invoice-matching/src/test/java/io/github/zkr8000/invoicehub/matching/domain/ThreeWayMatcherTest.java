@@ -32,7 +32,8 @@ class ThreeWayMatcherTest {
   void matchesWhenPricesAndQuantitiesAgree() {
     var outcome =
         matcher.match(
-            invoice(line(1, "100", "1.25", 1000), line(2, "1000", "0.035", 2000)), orders());
+            invoice(line(1, "100", "1.25", 1000), line(2, "1000", "0.035", 2000)),
+            ThreeWayMatcherTest::order);
 
     assertThat(outcome.isMatched()).isTrue();
     assertThat(outcome.matchedLines()).hasSize(2);
@@ -43,14 +44,21 @@ class ThreeWayMatcherTest {
   @Test
   void acceptsAPriceIncreaseUpToTheToleranceAndAnyDecrease() {
     // 1.275 is exactly +2.00 %
-    assertThat(matcher.match(invoice(line(1, "100", "1.275", 1000)), orders()).isMatched())
+    assertThat(
+            matcher
+                .match(invoice(line(1, "100", "1.275", 1000)), ThreeWayMatcherTest::order)
+                .isMatched())
         .isTrue();
-    assertThat(matcher.match(invoice(line(1, "100", "1.10", 1000)), orders()).isMatched()).isTrue();
+    assertThat(
+            matcher
+                .match(invoice(line(1, "100", "1.10", 1000)), ThreeWayMatcherTest::order)
+                .isMatched())
+        .isTrue();
   }
 
   @Test
   void disputesAPriceAboveTheTolerance() {
-    var outcome = matcher.match(invoice(line(1, "100", "1.29", 1000)), orders());
+    var outcome = matcher.match(invoice(line(1, "100", "1.29", 1000)), ThreeWayMatcherTest::order);
 
     assertThat(outcome.discrepancies())
         .singleElement()
@@ -67,7 +75,8 @@ class ThreeWayMatcherTest {
   @Test
   void disputesAQuantityAboveWhatWasReceivedAndNotYetInvoiced() {
     // line 2000: received 1500, already invoiced 500 -> 1000 left
-    var outcome = matcher.match(invoice(line(1, "1001", "0.035", 2000)), orders());
+    var outcome =
+        matcher.match(invoice(line(1, "1001", "0.035", 2000)), ThreeWayMatcherTest::order);
 
     assertThat(outcome.discrepancies())
         .extracting(Discrepancy::kind)
@@ -79,7 +88,8 @@ class ThreeWayMatcherTest {
   void addsUpTwoInvoiceLinesChargingTheSameOrderLine() {
     var outcome =
         matcher.match(
-            invoice(line(1, "600", "0.035", 2000), line(2, "600", "0.035", 2000)), orders());
+            invoice(line(1, "600", "0.035", 2000), line(2, "600", "0.035", 2000)),
+            ThreeWayMatcherTest::order);
 
     assertThat(outcome.discrepancies())
         .singleElement()
@@ -98,7 +108,7 @@ class ThreeWayMatcherTest {
             "X-1",
             List.of(line(1, "10", "1.25", 1000), line(2, "10", "0.035", 2000)));
 
-    var outcome = matcher.match(invoice, orders());
+    var outcome = matcher.match(invoice, ThreeWayMatcherTest::order);
 
     assertThat(outcome.discrepancies())
         .extracting(Discrepancy::kind)
@@ -113,7 +123,7 @@ class ThreeWayMatcherTest {
             new SupplierInvoice.Line(2, dec("1"), dec("1"), "CF99999999", 1000),
             line(3, "1", "1.25", 9000));
 
-    var outcome = matcher.match(invoice, orders());
+    var outcome = matcher.match(invoice, ThreeWayMatcherTest::order);
 
     assertThat(outcome.discrepancies())
         .extracting(Discrepancy::kind)
@@ -130,14 +140,14 @@ class ThreeWayMatcherTest {
         invoice(line(1, "1", "1.25", 1000), line(2, "1", "0.035", 2000)),
         number -> {
           calls.incrementAndGet();
-          return orders().apply(number);
+          return order(number);
         });
 
     assertThat(calls).hasValue(1);
   }
 
-  private static java.util.function.Function<String, Optional<PurchaseOrder>> orders() {
-    return number -> Optional.ofNullable(Map.of(ORDER.orderNumber(), ORDER).get(number));
+  private static Optional<PurchaseOrder> order(String number) {
+    return Optional.ofNullable(Map.of(ORDER.orderNumber(), ORDER).get(number));
   }
 
   private static SupplierInvoice invoice(SupplierInvoice.Line... lines) {

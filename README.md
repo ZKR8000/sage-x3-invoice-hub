@@ -52,6 +52,7 @@ What is worth reading first:
 - **Security**: Keycloak, JWT checked at the gateway and again in every service, client credentials between services, a buyer only decides on the invoices of their own orders.
 - **Contracts as files**: the HTTP contract between matching and the connector, and the Sage X3 documents between the connector and the simulator, are JSON examples that both sides test against.
 - **Observability**: correlation id across HTTP and Kafka, OpenTelemetry traces in Jaeger, health probes.
+- **Quality gates**: format, Error Prone and a zero-warning policy fail the build; CodeQL on every push.
 
 ## Run it
 
@@ -108,7 +109,9 @@ curl -X POST localhost:8124/simulator/reset   # back to the seed data
 ./mvnw verify    # unit, slice, architecture tests; integration tests when Docker is running
 ```
 
-135 unit, slice and architecture tests, and one Testcontainers integration test per service (PostgreSQL 17 and Kafka) that skips itself without Docker. CI runs everything, then starts the whole stack with Docker Compose and runs the demo scenario as the end-to-end test.
+153 unit, slice and architecture tests, and one Testcontainers integration test per service (PostgreSQL 17 and Kafka) that skips itself without Docker. CI runs everything, then starts the whole stack with Docker Compose and runs the demo scenario as the end-to-end test.
+
+Quality gates, all in the build: Google Java Format (Spotless), Error Prone, zero compiler warnings, ArchUnit, JaCoCo reports. CodeQL scans the code and the workflows on GitHub, Dependabot keeps dependencies current.
 
 ## Runbook
 

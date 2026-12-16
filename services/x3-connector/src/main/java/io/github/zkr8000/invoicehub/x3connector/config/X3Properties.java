@@ -15,6 +15,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
+ * Connection to the Sage X3 folder, under {@code invoicehub.x3}.
+ *
  * @param baseUrl root of the Sage X3 web server
  * @param folder Sage X3 folder (endpoint) the hub reads and writes
  * @param username service account of the hub in Sage X3
@@ -35,6 +37,8 @@ public record X3Properties(
     @Valid @NotNull CircuitBreaker circuitBreaker) {
 
   /**
+   * When to stop calling Sage X3 for a while.
+   *
    * @param failureRateThreshold percentage of failed calls that opens the circuit
    * @param slidingWindowSize number of recent calls the rate is computed on
    * @param waitInOpenState how long calls fail fast before Sage X3 is tried again

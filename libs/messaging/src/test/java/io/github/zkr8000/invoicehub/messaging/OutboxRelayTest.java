@@ -1,7 +1,6 @@
 package io.github.zkr8000.invoicehub.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -16,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
@@ -37,13 +37,14 @@ class OutboxRelayTest {
     var first = message("first");
     var second = message("second");
     when(repository.lockPending(100)).thenReturn(List.of(first, second));
-    when(kafka.send(any(ProducerRecord.class))).thenReturn(succeeded());
+    when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
+        .thenReturn(succeeded());
 
     relay.relay();
 
     assertThat(first.getPublishedAt()).isEqualTo(NOW);
     assertThat(second.getPublishedAt()).isEqualTo(NOW);
-    verify(kafka, times(2)).send(any(ProducerRecord.class));
+    verify(kafka, times(2)).send(ArgumentMatchers.<ProducerRecord<String, String>>any());
   }
 
   @Test
@@ -51,7 +52,7 @@ class OutboxRelayTest {
     var first = message("first");
     var second = message("second");
     when(repository.lockPending(100)).thenReturn(List.of(first, second));
-    when(kafka.send(any(ProducerRecord.class)))
+    when(kafka.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
         .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker down")));
 
     relay.relay();
@@ -60,7 +61,7 @@ class OutboxRelayTest {
     assertThat(first.getAttempts()).isEqualTo(1);
     assertThat(first.getLastError()).contains("broker down");
     assertThat(second.getAttempts()).isZero();
-    verify(kafka, times(1)).send(any(ProducerRecord.class));
+    verify(kafka, times(1)).send(ArgumentMatchers.<ProducerRecord<String, String>>any());
   }
 
   private static OutboxMessage message(String payload) {

@@ -26,6 +26,8 @@ public class ThreeWayMatcher {
   }
 
   /**
+   * Checks every line of the invoice against its order line and the goods received.
+   *
    * @param ordersByNumber looks up a purchase order; called once per order number
    */
   public MatchOutcome match(
