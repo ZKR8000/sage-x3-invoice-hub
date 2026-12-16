@@ -88,7 +88,9 @@ Published by x3-connector when Sage X3 refuses the document for a business reaso
 
 ## Dead-letter topics
 
-A message that still fails after the retries (1 s, doubling, for 5 minutes at most) goes to `<topic>.dlt` with the exception in its headers. Malformed JSON goes there at once. Replaying a dead letter is a manual step described in the runbook of the README.
+A message that still fails after the retries (1 s, doubling, for 5 minutes at most) goes to `<topic>.dlt` with the exception in its headers. Malformed JSON goes there at once.
+
+Topics are declared by the services at startup (`MessagingAutoConfiguration`): 3 partitions by default, the same number for each dead-letter topic, and 14 days of retention for dead letters. The broker of the compose stack has automatic topic creation off. Replaying a dead letter is a manual step described in the runbook of the README.
 
 ## HTTP contract between services
 

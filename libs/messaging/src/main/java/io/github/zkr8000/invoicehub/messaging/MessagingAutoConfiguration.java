@@ -1,8 +1,12 @@
 package io.github.zkr8000.invoicehub.messaging;
 
+import io.github.zkr8000.invoicehub.contracts.Topics;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.config.TopicConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -12,6 +16,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
@@ -64,6 +70,33 @@ public class MessagingAutoConfiguration {
     return new OutboxRelay(repository, kafkaTemplate, clock, batchSize, sendTimeout);
   }
 
+  /**
+   * Declares every topic and its dead-letter topic, so that a broker with automatic topic creation
+   * off works and partitions are chosen, not defaulted. A dead-letter topic has as many partitions
+   * as its topic (a parked record keeps its partition) and is kept longer, to leave time to replay
+   * it. Declaring a topic that exists changes nothing.
+   */
+  @Bean
+  @ConditionalOnBean(KafkaTemplate.class)
+  KafkaAdmin.NewTopics invoiceHubTopics(
+      @Value("${invoicehub.messaging.topics.partitions:3}") int partitions,
+      @Value("${invoicehub.messaging.topics.replicas:1}") short replicas,
+      @Value("${invoicehub.messaging.topics.dead-letter-retention:P14D}")
+          Duration deadLetterRetention) {
+    var topics = new ArrayList<NewTopic>();
+    for (String topic : Topics.ALL) {
+      topics.add(TopicBuilder.name(topic).partitions(partitions).replicas(replicas).build());
+      topics.add(
+          TopicBuilder.name(Topics.deadLetter(topic))
+              .partitions(partitions)
+              .replicas(replicas)
+              .config(
+                  TopicConfig.RETENTION_MS_CONFIG, String.valueOf(deadLetterRetention.toMillis()))
+              .build());
+    }
+    return new KafkaAdmin.NewTopics(topics.toArray(NewTopic[]::new));
+  }
+
   @Bean
   IdempotentConsumer idempotentConsumer(ProcessedMessageRepository repository, Clock clock) {
     return new IdempotentConsumer(repository, clock);
@@ -82,7 +115,8 @@ public class MessagingAutoConfiguration {
         new DeadLetterPublishingRecoverer(
             kafkaTemplate,
             (consumerRecord, exception) ->
-                new TopicPartition(consumerRecord.topic() + ".dlt", consumerRecord.partition()));
+                new TopicPartition(
+                    Topics.deadLetter(consumerRecord.topic()), consumerRecord.partition()));
     var backOff = new ExponentialBackOff(1_000, 2.0);
     backOff.setMaxElapsedTime(300_000);
     var handler = new DefaultErrorHandler(recoverer, backOff);
