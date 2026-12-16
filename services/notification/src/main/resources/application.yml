@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: notification
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notification}
+    username: ${DB_USER:notification}
+    password: ${DB_PASSWORD:notification}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/messaging,classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/invoice-hub}
+          # Keys are fetched from inside the network; the issuer is still checked against issuer-uri.
+          jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/invoice-hub/protocol/openid-connect/certs}
+
+server:
+  port: ${PORT:8084}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-},%X{correlationId:-}] "
+
+invoicehub:
+  notification:
+    from: ${MAIL_FROM:invoice-hub@demo.invalid}
+    accounts-payable: ${MAIL_ACCOUNTS_PAYABLE:comptabilite-fournisseurs@demo.invalid}
+    # Fictitious addresses (.invalid cannot be delivered on the internet).
+    buyers:
+      ACH01: acheteur.emballages@demo.invalid
+      ACH02: acheteur.impression@demo.invalid
+    batch-size: 20
+    max-attempts: 8
+    first-retry-delay: 1m
+    max-retry-delay: 1h
+    dispatch-interval: 5s

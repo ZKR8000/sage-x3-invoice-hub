@@ -1,0 +1,4 @@
+**
+!services/*/target/*.jar
+!edge/*/target/*.jar
+!tools/*/target/*.jar

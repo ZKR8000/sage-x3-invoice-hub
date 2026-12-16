@@ -1,0 +1,25 @@
+{
+  "orderNumber": "CF26000123",
+  "supplierSiren": "123456782",
+  "supplierCode": "F0001",
+  "buyerCode": "ACH01",
+  "currency": "EUR",
+  "lines": [
+    {
+      "lineNumber": 1000,
+      "itemCode": "EMB-0001",
+      "netPrice": 1.25,
+      "orderedQuantity": 100,
+      "receivedQuantity": 100,
+      "invoicedQuantity": 0
+    },
+    {
+      "lineNumber": 2000,
+      "itemCode": "ETQ-0003",
+      "netPrice": 0.035,
+      "orderedQuantity": 2000,
+      "receivedQuantity": 2000,
+      "invoicedQuantity": 0
+    }
+  ]
+}

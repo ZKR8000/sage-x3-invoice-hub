@@ -1,0 +1,77 @@
+spring:
+  application:
+    name: x3-connector
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/x3connector}
+    username: ${DB_USER:x3connector}
+    password: ${DB_PASSWORD:x3connector}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/messaging,classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/invoice-hub}
+          # Keys are fetched from inside the network; the issuer is still checked against issuer-uri.
+          jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/invoice-hub/protocol/openid-connect/certs}
+
+server:
+  port: ${PORT:8083}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-},%X{correlationId:-}] "
+
+invoicehub:
+  x3:
+    base-url: ${X3_BASE_URL:http://localhost:8124}
+    folder: ${X3_FOLDER:DEMO}
+    username: ${X3_USERNAME:hub}
+    password: ${X3_PASSWORD:hub-password}
+    timeout: 5s
+    # Tax codes are defined per Sage X3 folder: these are the simulator's, replace them with yours.
+    tax-codes:
+      "[20]": NOR
+      "[10]": INT
+      "[5.5]": RED
+      "[2.1]": SRD
+      "[0]": EXO
+    circuit-breaker:
+      failure-rate-threshold: 50
+      sliding-window-size: 10
+      wait-in-open-state: 30s

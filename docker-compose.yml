@@ -1,0 +1,215 @@
+# Whole hub on one machine, with a Sage X3 simulator, for demos and the end-to-end check of CI.
+# Build the jars first: ./mvnw -B -DskipTests package, then: docker compose up -d --build --wait
+# Passwords and secrets below are local demo values, never to be reused.
+
+name: invoice-hub
+
+x-service: &service
+  restart: unless-stopped
+  depends_on: &service-dependencies
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+    keycloak:
+      condition: service_healthy
+  healthcheck: &service-health
+    # The images have no curl: a bare HTTP request from bash.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/$${PORT} && printf 'GET /actuator/health/readiness HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 20s
+
+x-service-environment: &service-environment
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  OIDC_ISSUER_URI: http://localhost:8180/realms/invoice-hub
+  OIDC_JWK_SET_URI: http://keycloak:8180/realms/invoice-hub/protocol/openid-connect/certs
+  OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+    ports:
+      - "29092:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ["start-dev", "--import-realm", "--http-port=8180", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Tokens always carry this issuer, whether they are asked for from the host or from a container.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ./docker/keycloak/invoice-hub-realm.json:/opt/keycloak/data/import/invoice-hub-realm.json:ro
+    ports:
+      - "8180:8180"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  mailpit:
+    image: axllent/mailpit:v1.29.6
+    ports:
+      - "8025:8025"
+
+  jaeger:
+    image: jaegertracing/jaeger:2.15.1
+    ports:
+      - "16686:16686"
+
+  sage-x3-simulator:
+    build:
+      context: .
+      args:
+        MODULE: tools/sage-x3-simulator
+    image: invoice-hub/sage-x3-simulator:local
+    restart: unless-stopped
+    environment:
+      PORT: "8124"
+      X3_FOLDER: DEMO
+      X3_USERNAME: hub
+      X3_PASSWORD: hub-password
+    ports:
+      - "8124:8124"
+    healthcheck:
+      <<: *service-health
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8124 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+
+  invoice-intake:
+    <<: *service
+    build:
+      context: .
+      args:
+        MODULE: services/invoice-intake
+    image: invoice-hub/invoice-intake:local
+    environment:
+      <<: *service-environment
+      PORT: "8081"
+      DB_URL: jdbc:postgresql://postgres:5432/intake
+      DB_USER: intake
+      DB_PASSWORD: intake
+
+  invoice-matching:
+    <<: *service
+    build:
+      context: .
+      args:
+        MODULE: services/invoice-matching
+    image: invoice-hub/invoice-matching:local
+    environment:
+      <<: *service-environment
+      PORT: "8082"
+      DB_URL: jdbc:postgresql://postgres:5432/matching
+      DB_USER: matching
+      DB_PASSWORD: matching
+      OIDC_TOKEN_URI: http://keycloak:8180/realms/invoice-hub/protocol/openid-connect/token
+      OIDC_CLIENT_ID: invoice-matching
+      OIDC_CLIENT_SECRET: invoice-matching-secret
+      X3_CONNECTOR_URL: http://x3-connector:8083
+
+  x3-connector:
+    <<: *service
+    build:
+      context: .
+      args:
+        MODULE: services/x3-connector
+    image: invoice-hub/x3-connector:local
+    depends_on:
+      <<: *service-dependencies
+      sage-x3-simulator:
+        condition: service_healthy
+    environment:
+      <<: *service-environment
+      PORT: "8083"
+      DB_URL: jdbc:postgresql://postgres:5432/x3connector
+      DB_USER: x3connector
+      DB_PASSWORD: x3connector
+      X3_BASE_URL: http://sage-x3-simulator:8124
+      X3_FOLDER: DEMO
+      X3_USERNAME: hub
+      X3_PASSWORD: hub-password
+
+  notification:
+    <<: *service
+    build:
+      context: .
+      args:
+        MODULE: services/notification
+    image: invoice-hub/notification:local
+    depends_on:
+      <<: *service-dependencies
+      mailpit:
+        condition: service_started
+    environment:
+      <<: *service-environment
+      PORT: "8084"
+      DB_URL: jdbc:postgresql://postgres:5432/notification
+      DB_USER: notification
+      DB_PASSWORD: notification
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+
+  api-gateway:
+    <<: *service
+    build:
+      context: .
+      args:
+        MODULE: edge/api-gateway
+    image: invoice-hub/api-gateway:local
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      invoice-intake:
+        condition: service_healthy
+      invoice-matching:
+        condition: service_healthy
+      x3-connector:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      OIDC_ISSUER_URI: http://localhost:8180/realms/invoice-hub
+      OIDC_JWK_SET_URI: http://keycloak:8180/realms/invoice-hub/protocol/openid-connect/certs
+      OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+      INTAKE_URL: http://invoice-intake:8081
+      MATCHING_URL: http://invoice-matching:8082
+      X3_CONNECTOR_URL: http://x3-connector:8083
+      NOTIFICATION_URL: http://notification:8084
+    ports:
+      - "8080:8080"
