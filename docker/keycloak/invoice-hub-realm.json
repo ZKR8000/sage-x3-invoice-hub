@@ -59,6 +59,17 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "invoice-extractor",
+      "name": "invoice-extractor (compte de service, dépôt des factures lues par l'IA)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "invoice-extractor-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     }
   ],
   "users": [
@@ -155,6 +166,15 @@
       "realmRoles": [
         "default-roles-invoice-hub",
         "SERVICE"
+      ]
+    },
+    {
+      "username": "service-account-invoice-extractor",
+      "enabled": true,
+      "serviceAccountClientId": "invoice-extractor",
+      "realmRoles": [
+        "default-roles-invoice-hub",
+        "AP_CLERK"
       ]
     }
   ],
