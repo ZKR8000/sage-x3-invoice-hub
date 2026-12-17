@@ -15,3 +15,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # The runtime follows the Java version of the build (21), not the newest JDK.
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]

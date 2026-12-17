@@ -40,8 +40,13 @@ class NotificationIT {
   @Container @ServiceConnection
   static final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.1.1");
 
+  /**
+   * Started once for the class, before the Spring context reads its port. With the default
+   * per-method lifecycle the server would not exist yet when the context starts.
+   */
   @RegisterExtension
-  static final GreenMailExtension smtp = new GreenMailExtension(ServerSetupTest.SMTP.dynamicPort());
+  static final GreenMailExtension smtp =
+      new GreenMailExtension(ServerSetupTest.SMTP.dynamicPort()).withPerMethodLifecycle(false);
 
   @DynamicPropertySource
   static void smtpServer(DynamicPropertyRegistry registry) {
