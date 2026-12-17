@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 # One image per service, built from the jar Maven produced: docker build --build-arg MODULE=services/invoice-intake .
-FROM eclipse-temurin:21-jre AS layers
+FROM eclipse-temurin:25-jre AS layers
 ARG MODULE
 WORKDIR /build
 COPY ${MODULE}/target/*.jar app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
 # Least changing layers first, so a code change only rebuilds the last one.
