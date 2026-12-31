@@ -39,7 +39,7 @@
     <springdoc.version>3.3.0</springdoc.version>
     <wiremock.version>3.13.3</wiremock.version>
     <resilience4j.version>2.4.0</resilience4j.version>
-    <greenmail.version>2.1.18</greenmail.version>
+    <greenmail.version>2.1.19</greenmail.version>
     <errorprone.version>2.54.0</errorprone.version>
     <spotless.version>3.12.0</spotless.version>
     <jacoco.version>0.8.16</jacoco.version>
